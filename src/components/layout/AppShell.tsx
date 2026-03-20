@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, UserSquare2, CalendarClock,
   BarChart3, LogOut, Bell, Stethoscope, Menu, X,
@@ -24,18 +24,24 @@ const navItems = (role: Role) => {
 };
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
-const Sidebar = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
-  const user = useAuthStore(s => s.user);
+const Sidebar = ({ open, onClose, user }: { open: boolean; onClose: () => void; user: { login: string; role: Role } }) => {
   const logout = useLogout();
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (!user) return null;
   const items = navItems(user.role);
+  const isMajor = user.role === 'MAJOR';
 
   const handleLogout = async () => {
     await logout.mutateAsync();
     navigate('/login');
   };
+
+  const imageUrl = location.pathname === '/dashboard' ? '/image/bord.jpg' :
+                   location.pathname === '/users' ? '/image/background-user.jpg' : 
+                   location.pathname === '/care-plans' ? '/image/soin.PNG' : 
+                   location.pathname === '/reports' ? '/image/rapport.jpg' : '/image/background-afric.jpg';
 
   return (
     <>
@@ -46,7 +52,7 @@ const Sidebar = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
         'fixed inset-y-0 left-0 z-40 flex flex-col transition-transform duration-250',
         'lg:translate-x-0',
         open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-      )} style={{ width: 'var(--sidebar-w)', background: 'var(--navy)' }}>
+      )} style={{ width: 'var(--sidebar-w)', background: isMajor ? 'var(--navy-dark)' : 'var(--navy)' }}>
 
         {/* Logo */}
         <div className="flex items-center gap-3 px-5 h-16 border-b border-white/10 flex-shrink-0">
@@ -65,19 +71,6 @@ const Sidebar = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
           </button>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
-          <p className="text-white/30 text-xs font-semibold uppercase tracking-wider px-3 pb-2 pt-1">
-            Navigation
-          </p>
-          {items.map(({ to, icon: Icon, label }) => (
-            <NavLink key={to} to={to} className={({ isActive }) => cn('nav-item', isActive && 'active')}>
-              <Icon size={17} className="nav-icon flex-shrink-0" />
-              <span>{label}</span>
-            </NavLink>
-          ))}
-        </nav>
-
         {/* User card */}
         <div className="px-3 pb-4 flex-shrink-0">
           <div className="border-t border-white/10 pt-4">
@@ -95,14 +88,38 @@ const Sidebar = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
             </div>
           </div>
         </div>
+
+        {/* Nav */}
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
+          <p className="text-white/30 text-xs font-semibold uppercase tracking-wider px-3 pb-2 pt-1">
+            Navigation
+          </p>
+          {items.map(({ to, icon: Icon, label }) => (
+            <NavLink key={to} to={to} className={({ isActive }) => cn('nav-item', isActive && 'active')}>
+              <Icon size={17} className="nav-icon flex-shrink-0" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* Image below menus */}
+        <div style={{
+          backgroundImage: `url(${imageUrl})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+          height: '150px',
+          width: '100%',
+          marginBottom: '16px'
+        }} />
       </aside>
     </>
   );
 };
 
 // ─── Header ───────────────────────────────────────────────────────────────────
-const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
-  const user = useAuthStore(s => s.user);
+const Header = ({ onMenuClick, user }: { onMenuClick: () => void; user: { login: string; role: Role } | null }) => {
+  const isMajor = user?.role === 'MAJOR';
 
   const greet = () => {
     const h = new Date().getHours();
@@ -154,14 +171,24 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
 // ─── App Shell ────────────────────────────────────────────────────────────────
 export const AppShell = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const user = useAuthStore(s => s.user);
+  const isMajor = user?.role === 'MAJOR';
+
   useSocket(); 
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
-      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <Header onMenuClick={() => setSidebarOpen(true)} />
-      <main className="transition-all duration-250 pt-16" style={{ marginLeft: 'var(--sidebar-w)' }}>
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user ?? { login: '', role: 'PATIENT' }} />
+      <Header onMenuClick={() => setSidebarOpen(true)} user={user} />
+      <main className={cn('transition-all duration-250 pt-16', isMajor && 'bg-gradient-to-br from-navy-light via-navy to-navy-dark')} style={{ marginLeft: 'var(--sidebar-w)' }}>
         <div className="p-6 page-enter">
+          {isMajor && (
+            <div className="mb-6 rounded-xl border border-white/10 bg-white/60 p-4 shadow-sm" style={{ backdropFilter: 'blur(6px)' }}>
+              <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                Mode Chef de service — accès complet aux outils de supervision.
+              </p>
+            </div>
+          )}
           <Outlet />
         </div>
       </main>

@@ -1,70 +1,95 @@
-import axios, { type AxiosInstance, type AxiosError } from 'axios';
+import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/auth.store';
 
-// ─── Client factory ───────────────────────────────────────────────────────────
+interface RetryQueueItem {
+  resolve: (token: string) => void;
+  reject: (error: any) => void;
+}
+
 const createClient = (): AxiosInstance => {
   const client = axios.create({
     baseURL: '/api/v1',
-    withCredentials: true, // send httpOnly refresh cookie
+    withCredentials: true,
     headers: { 'Content-Type': 'application/json' },
-    timeout: 15_000,
+    timeout: 15000,
   });
 
-  // ── Request: attach access token ──────────────────────────────────────────
   client.interceptors.request.use((config) => {
     const token = useAuthStore.getState().accessToken;
-    if (token) config.headers.Authorization = `Bearer ${token}`;
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
     return config;
   });
 
-  // ── Response: handle 401 → refresh token → retry ──────────────────────────
-  let refreshing = false;
-  let queue: Array<{ resolve: (t: string) => void; reject: (e: unknown) => void }> = [];
+  let isRefreshing = false;
+  let failedQueue: RetryQueueItem[] = [];
 
-  const processQueue = (error: unknown, token: string | null) => {
-    queue.forEach(p => (token ? p.resolve(token) : p.reject(error)));
-    queue = [];
+  const processQueue = (error: any, token: string | null = null) => {
+    failedQueue.forEach((prom) => {
+      token ? prom.resolve(token) : prom.reject(error);
+    });
+    failedQueue = [];
   };
 
   client.interceptors.response.use(
-    (res) => res,
+    (response) => response,
     async (error: AxiosError) => {
-      const original = error.config as any;
-      if (error.response?.status !== 401 || original._retry) {
+      const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+
+      // Si ce n'est pas une 401 ou si on a déjà retry, on s'arrête là
+      if (!originalRequest || error.response?.status !== 401 || originalRequest._retry) {
         return Promise.reject(error);
       }
 
-      if (refreshing) {
+      if (isRefreshing) {
         return new Promise((resolve, reject) => {
-          queue.push({
-            resolve: (token) => {
-              original.headers.Authorization = `Bearer ${token}`;
-              resolve(client(original));
+          failedQueue.push({
+            resolve: (token: string) => {
+              originalRequest.headers.Authorization = `Bearer ${token}`;
+              resolve(client(originalRequest));
             },
-            reject,
+            reject: (err: any) => reject(err),
           });
         });
       }
 
-      original._retry = true;
-      refreshing = true;
+      originalRequest._retry = true;
+      isRefreshing = true;
 
       try {
-        const { data } = await axios.post('/api/v1/auth/refresh', {}, { withCredentials: true });
-        const newToken: string = data.data.accessToken;
+        // CORRECTION : On utilise la baseURL explicitement pour éviter l'erreur 500/404
+        const response = await axios({
+          method: 'post',
+          url: '/api/v1/auth/refresh',
+          baseURL: client.defaults.baseURL, // Utilise la même base que le client
+          withCredentials: true,
+        });
+
+        // VÉRIFICATION : Ajustez selon la réponse réelle de votre API
+        // Si votre API renvoie { accessToken: "..." }, utilisez response.data.accessToken
+        const newToken = response.data?.data?.accessToken || response.data?.accessToken;
+
+        if (!newToken) throw new Error('No token in response');
+
         useAuthStore.getState().setAccessToken(newToken);
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        
         processQueue(null, newToken);
-        original.headers.Authorization = `Bearer ${newToken}`;
-        return client(original);
-      } catch (err) {
-        processQueue(err, null);
+        return client(originalRequest);
+
+      } catch (refreshError) {
+        processQueue(refreshError, null);
         useAuthStore.getState().logout();
-        window.location.href = '/login';
-        return Promise.reject(err);
+        
+        if (typeof window !== 'undefined') {
+          window.location.href = '/login';
+        }
+        return Promise.reject(refreshError);
       } finally {
-        refreshing = false;
+        isRefreshing = false;
       }
-    },
+    }
   );
 
   return client;

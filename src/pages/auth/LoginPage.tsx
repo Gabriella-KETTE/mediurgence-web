@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { Stethoscope, Eye, EyeOff, Lock, User, AlertCircle, Activity } from 'lucide-react';
 import { useLogin } from '@/hooks/queries';
@@ -9,8 +9,6 @@ interface FormValues { login: string; password: string; }
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = (location.state as any)?.from?.pathname ?? '/dashboard';
   const [showPass, setShowPass] = useState(false);
   const [serverError, setServerError] = useState('');
   const login = useLogin();
@@ -21,7 +19,7 @@ export default function LoginPage() {
     setServerError('');
     try {
       await login.mutateAsync(data);
-      navigate(from, { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setServerError(getErrorMessage(err));
     }
@@ -48,12 +46,12 @@ export default function LoginPage() {
               <Stethoscope size={22} className="text-white" />
             </div>
             <span className="text-white text-xl font-bold" style={{ fontFamily: 'Plus Jakarta Sans' }}>
-              MediUrgence
+              CHU Le Communautaire & L'hopital Amitié 
             </span>
           </div>
 
-          <h1 className="text-4xl font-bold text-white mb-4 leading-tight" style={{ fontFamily: 'Plus Jakarta Sans' }}>
-            Gestion des<br />urgences médicales
+          <h1 className="text-3xl font-bold text-white mb-4 leading-tight" style={{ fontFamily: 'Plus Jakarta Sans' }}>
+            Gestion des antecedents médicaux
           </h1>
           <p className="text-white/50 text-base leading-relaxed">
             Plateforme numérique sécurisée pour la gestion centralisée des dossiers médicaux aux services d'urgences.
@@ -74,15 +72,20 @@ export default function LoginPage() {
               <span className="text-white/60 text-sm">{text}</span>
             </div>
           ))}
-          <p className="text-white/25 text-xs pt-4">
-            CHU Le Communautaire & L'Amitié — Confidentiel
-          </p>
+          
         </div>
       </div>
 
-      {/* ── Right panel ────────────────────────────────────────────────────── */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="w-full max-w-md">
+      <div className="flex-1 flex items-center justify-center p-8 relative"
+        style={{ 
+          backgroundImage: 'url(/image/background-afric.jpg)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
+        }}>
+        {/* Overlay for form readability */}
+        <div className="absolute inset-0 bg-white/80" />
+        <div className="w-full max-w-md relative z-10">
 
           {/* Mobile logo */}
           <div className="flex items-center gap-3 mb-10 lg:hidden">

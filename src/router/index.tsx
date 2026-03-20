@@ -3,6 +3,7 @@ import { useAuthStore } from '@/store/auth.store';
 import type { Role } from '@/types';
 import { lazy, Suspense } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { LayoutSelector } from '@/components/layout/LayoutSelector';
 import { PageLoader } from '@/components/shared/PageLoader';
 
 // Lazy pages
@@ -55,7 +56,7 @@ export const router = createBrowserRouter([
     element: <AuthGuard />,
     children: [
       {
-        element: <AppShell />,
+        element: <LayoutSelector />,
         children: [
           { path: '/dashboard',  element: <S><DashboardPage /></S> },
           // Patients — staff except PATIENT role

@@ -13,6 +13,9 @@ export const useLogin = () => {
   return useMutation({
     mutationFn: ({ login, password }: { login: string; password: string }) =>
       authApi.login(login, password),
+    onMutate: () => {
+      setUser(null); // Clear previous user
+    },
     onSuccess: async (data) => {
       setAccessToken(data.accessToken);
       const user = await authApi.me();

@@ -39,7 +39,7 @@ export const calcAge = (birthDate: string | Date): number => {
 
 // ─── Role labels / colors ─────────────────────────────────────────────────────
 export const ROLE_LABELS: Record<Role, string> = {
-  ADMIN: 'Administrateur', MAJOR: 'Médecin Chef', MEDECIN: 'Médecin',
+  ADMIN: 'Administrateur', MAJOR: 'Major', MEDECIN: 'Médecin',
   INFIRMIER: 'Infirmier(ère)', PATIENT: 'Patient',
 };
 
@@ -82,7 +82,14 @@ export const downloadBlob = (blob: Blob, filename: string) => {
 export const getErrorMessage = (err: unknown): string => {
   if (!err) return 'Une erreur est survenue';
   const e = err as any;
-  return e?.response?.data?.error?.message ?? e?.message ?? 'Une erreur est survenue';
+  // Axios error has response.data, but other fetches may return different shapes.
+  return (
+    e?.response?.data?.error?.message ||
+    e?.response?.data?.message ||
+    e?.response?.statusText ||
+    e?.message ||
+    'Une erreur est survenue'
+  );
 };
 
 // ─── Can do role check ────────────────────────────────────────────────────────
